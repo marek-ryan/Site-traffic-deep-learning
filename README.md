@@ -1,4 +1,35 @@
-- Exploratory data analysis of over 900 recipes to gain insights which lead to higher traffic and more subscriptions
-- Data was cleaned and validated using pandas, with matplotlib and seaborn for vizualizations
-- For deep learning, the data was normalized and split into test and train sections using sklearn
-- TensorFlow was utilized to build a baseline model leading to a subsequent improved model with 73% accuracy on validation data in predicting which recipes will draw high traffic and thus increase revenue 
+# Recipe Site Traffic Prediction
+
+Predicting which recipes will drive high website traffic using deep learning, to help guide content strategy and increase subscriptions.
+
+## Key Results
+
+- **73% accuracy** on validation data with the improved deep learning model
+- Identified recipe categories most likely to generate high traffic
+- Baseline → improved model comparison with hyperparameter tuning
+
+## Analysis Overview
+
+1. **Data Cleaning** — Handled missing values, fixed category labels, standardised servings format
+2. **EDA** — Correlation analysis, category-level traffic patterns, macronutrient relationships
+3. **Deep Learning** — Binary classification (high/low traffic) using TensorFlow with baseline and improved architectures
+4. **Evaluation** — Accuracy comparison, prediction distributions, classification metrics
+
+## Dataset
+
+- **900+ recipes** with nutritional data (calories, carbs, sugar, protein), category, and traffic labels
+- Binary target: High vs Low traffic
+
+## Technologies
+
+`Python` · `TensorFlow` · `Keras` · `pandas` · `scikit-learn` · `matplotlib` · `seaborn`
+
+## Project Structure
+
+```
+├── Recipe_DL.ipynb                    # Main analysis notebook
+├── recipe_site_traffic_2212.csv       # Dataset
+├── correlation.png                    # Correlation matrix visualisation
+├── Recipe Site Traffic Assignment.pdf # Original brief
+└── README.md
+``` 
