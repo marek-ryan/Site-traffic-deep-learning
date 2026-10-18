@@ -1,6 +1,6 @@
 # Recipe Site Traffic Prediction
 
-Predicting which recipes bring high traffic when featured on a recipe site's homepage. Data cleaning, EDA and a Keras neural network on 895 recipes.
+Predicting which recipes bring high traffic when featured on a recipe site's homepage. Data cleaning on 947 recipes, then EDA and a Keras neural network tuned with a 243-combination grid search. The improved network lifts test accuracy from the baseline's 62.6% to 72.1%, and category carries most of the signal: Vegetable, Potato and Pork recipes bring high traffic over 90% of the time.
 
 ![High-traffic rate by recipe category](images/category_traffic.png)
 
@@ -15,7 +15,7 @@ The product team picks one recipe for the homepage each day. A popular pick lift
 
 - Category is the signal. Vegetable (98.7%), Potato (94.0%) and Pork (90.4%) recipes almost always bring high traffic.
 - The three most common categories are the three worst: Chicken 42.3%, Breakfast 31.1%, Beverages 5.4%. Together they are 361 of the 895 recipes and only 107 of them had high traffic.
-- If those 361 slots went to recipes performing like the top three categories (94.4% on average), about 340 would be high traffic instead of 107. Rough what-if, it assumes the category rate carries over to new recipes.
+- If those 361 slots went to recipes performing like the top three categories (94.4% on average), about 340 would be high traffic instead of 107. A rough what-if: it assumes the category rate carries over to new recipes.
 - Nutrition and servings barely matter. Calories, carbohydrate, sugar, protein and servings each correlate with the label at -0.08 to 0.08.
 - The one dip, low-protein recipes at 43.3%, is Beverages again. All 92 sit in the lowest protein quarter, and without them that quarter is at 69.7%.
 - The improved network gets 72.1% test accuracy against 62.6% for the baseline. Always guessing High gets 60.9% on the same split.
@@ -31,9 +31,9 @@ I built this as the practical case study in a data science course; the brief and
 `recipe_site_traffic_2212.csv`, 947 recipes with calories, carbohydrate, sugar, protein, category, servings and a `high_traffic` flag.
 
 - `high_traffic` is only filled in for High, so I set the 373 blanks to Low.
-- 52 recipes have no nutrition data at all. Dropped, which leaves 895: 535 High, 360 Low.
-- "Chicken Breast" is not one of the 10 documented categories, merged into "Chicken".
-- 3 servings values read "4 as a snack" or "6 as a snack", cut to the number and cast to int.
+- 52 recipes have no nutrition data at all. Dropping them leaves 895: 535 High, 360 Low.
+- "Chicken Breast" is not one of the 10 documented categories, so I merged it into "Chicken".
+- 3 servings values read "4 as a snack" or "6 as a snack", so I cut them to the number and cast them to int.
 
 ## How it works
 
@@ -66,7 +66,7 @@ The notebook was run out of order. This cell ran before the final training run i
 
 ![Training curves from the notebook](images/training_curves.png)
 
-Right panel is the improved model, called the comparison model in the notebook. The baseline's test accuracy is noisy and stays well under train. The improved model flattens after roughly 10 epochs, test accuracy peaks around epoch 12, and early stopping ends it at 32.
+The right panel is the improved model, called the comparison model in the notebook. The baseline's test accuracy is noisy and stays well under train. The improved model flattens after roughly 10 epochs, test accuracy peaks around epoch 12, and early stopping ends it at 32.
 
 ## What I would change
 
