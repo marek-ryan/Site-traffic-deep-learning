@@ -6,6 +6,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Patch
 from sklearn.model_selection import train_test_split
 
@@ -74,7 +75,7 @@ def category_traffic(df, out):
     ax.xaxis.grid(True, zorder=0)
     ax.set_axisbelow(True)
     ax.legend(handles=[Patch(color=HIGH, label="High traffic"), Patch(color=LOW, label="Low traffic")],
-              loc="lower right", frameon=False, ncols=2, bbox_to_anchor=(1.0, 1.0), fontsize=9,
+              loc="lower right", frameon=False, ncol=2, bbox_to_anchor=(1.0, 1.0), fontsize=9,
               handlelength=1.2, labelcolor=INK_2)
     header(fig, "High-traffic rate by recipe category",
            f"{len(df)} recipes, sorted by share with high traffic. "
@@ -104,11 +105,11 @@ def feature_spread(df, out):
         # Category's low end sits near the axis, so its labels go under the dots.
         below = label == "Category"
         ax.annotate(f"{lo} {rate.min():.1f}%", (rate.min(), yi),
-                    xytext=(0, -13) if below else (-9, 0), textcoords="offset points",
-                    ha="center" if below else "right", va="center", fontsize=8.5, color=INK_2)
+                    xytext=(-4, -13) if below else (-9, 0), textcoords="offset points",
+                    ha="left" if below else "right", va="center", fontsize=8.5, color=INK_2)
         ax.annotate(f"{hi} {rate.max():.1f}%", (rate.max(), yi),
-                    xytext=(0, -13) if below else (9, 0), textcoords="offset points",
-                    ha="center" if below else "left", va="center", fontsize=8.5, color=INK_2)
+                    xytext=(4, -13) if below else (9, 0), textcoords="offset points",
+                    ha="right" if below else "left", va="center", fontsize=8.5, color=INK_2)
     ax.axvline(overall, color=MUTED, linewidth=1, zorder=1)
     ax.annotate(f"all recipes {overall:.1f}%", (overall, -0.75), xytext=(4, 0),
                 textcoords="offset points", va="center", fontsize=8.5, color=MUTED)
@@ -124,6 +125,44 @@ def feature_spread(df, out):
     header(fig, "Category moves traffic, nutrition barely does",
            "High-traffic share per group. Nutrients split into quarters, Q1 lowest. "
            "Each line spans the lowest to the highest group.")
+    fig.savefig(out)
+    plt.close(fig)
+
+
+def correlation(df, out):
+    labels = {"calories": "Calories", "carbohydrate": "Carbohydrate", "sugar": "Sugar",
+            "protein": "Protein", "servings": "Servings", "traffic_encoded": "High traffic"}
+    corr = df[list(labels)].corr().rename(index=labels, columns=labels)
+    # Lower triangle only, without the diagonal of ones.
+    rows, cols = corr.index[1:], corr.columns[:-1]
+    grid = corr.loc[rows, cols].to_numpy()
+    mask = np.triu(np.ones_like(grid, dtype=bool), k=1)
+    off_diag = corr.to_numpy()[np.tril_indices(len(corr), k=-1)]
+    limit = 0.2
+
+    cmap = LinearSegmentedColormap.from_list("diverging", [LOW, SURFACE, HIGH])
+    fig, ax = plt.subplots(figsize=(6.6, 5.6), dpi=200)
+    fig.subplots_adjust(left=0.19, right=0.97, top=0.83, bottom=0.08)
+    ax.set_anchor("W")
+    ax.imshow(np.ma.masked_array(grid, mask), cmap=cmap, vmin=-limit, vmax=limit)
+    for i in range(grid.shape[0]):
+        for j in range(grid.shape[1]):
+            if not mask[i, j]:
+                ax.text(j, i, f"{grid[i, j]:.2f}", ha="center", va="center", fontsize=10, color=INK)
+    ax.set_xticks(range(len(cols)), cols)
+    ax.set_yticks(range(len(rows)), rows)
+    ax.tick_params(length=0)
+    for side in ["left", "bottom"]:
+        ax.spines[side].set_visible(False)
+    ax.set_xticks(np.arange(-0.5, len(cols)), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(rows)), minor=True)
+    ax.grid(which="minor", color=SURFACE, linewidth=3)
+    ax.tick_params(which="minor", length=0)
+    ax.legend(handles=[Patch(color=LOW, label="Negative"), Patch(color=HIGH, label="Positive")],
+              loc="upper right", frameon=False, fontsize=9, handlelength=1.2, labelcolor=INK_2)
+    header(fig, "Nutrition and servings barely correlate with traffic",
+           f"Pearson r, {len(df)} recipes. All pairs between {off_diag.min():.2f} and "
+           f"{off_diag.max():.2f}, color scale -{limit} to {limit}.")
     fig.savefig(out)
     plt.close(fig)
 
@@ -163,7 +202,7 @@ def model_accuracy(df, out):
     ax.set_xlabel("Accuracy")
     ax.xaxis.grid(True, zorder=0)
     ax.set_axisbelow(True)
-    ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.0), ncols=2, frameon=False, fontsize=9,
+    ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=2, frameon=False, fontsize=9,
               handlelength=1.2, labelcolor=INK_2)
     header(fig, "Baseline vs improved model",
            f"Accuracy as printed in the notebook. Test split is {len(y_test)} recipes. "
@@ -179,4 +218,5 @@ if __name__ == "__main__":
     df = load_clean(repo / "recipe_site_traffic_2212.csv")
     category_traffic(df, out_dir / "category_traffic.png")
     feature_spread(df, out_dir / "feature_spread.png")
+    correlation(df, out_dir / "correlation.png")
     model_accuracy(df, out_dir / "model_accuracy.png")
