@@ -1,4 +1,4 @@
-# Recipe Site Traffic Prediction
+# Recipe site traffic prediction
 
 Predicting which recipes bring high traffic when featured on a recipe site's homepage. Data cleaning on 947 recipes, then EDA and a Keras neural network tuned with a 243-combination grid search. The improved network lifts test accuracy from the baseline's 62.6% to 72.1%, and category carries most of the signal: Vegetable, Potato and Pork recipes bring high traffic over 90% of the time.
 
@@ -6,7 +6,7 @@ Predicting which recipes bring high traffic when featured on a recipe site's hom
 
 ## The problem
 
-The product team picks one recipe for the homepage each day. A popular pick lifts traffic to the rest of the site by up to 40%, and more traffic means more subscriptions. They asked for two things:
+The product team picks one recipe for the homepage each day. The brief says a popular pick lifts traffic to the rest of the site by up to 40%, and more traffic means more subscriptions. They asked for two things:
 
 - Predict which recipes lead to high traffic.
 - Get the high-traffic predictions right 80% of the time.
@@ -72,7 +72,7 @@ The right panel is the improved model, called the comparison model in the notebo
 
 - The test set is also the validation set for early stopping, so 72 to 73% is a bit optimistic. A separate validation split fixes that.
 - The checkpoint saves the best epoch but nothing loads it back, so the evaluated model is the last epoch.
-- Runs are not seeded on the TensorFlow side. Over 20 seeds on a current Keras port, the improved model scored 60.9 to 73.2% on the same test split, so a mean over seeds is the fairer number.
+- Runs are not seeded on the TensorFlow side. Over 20 seeds on a current Keras port (`scripts/seed_spread.py`), 4 runs collapsed to predicting High for all or nearly all recipes (60.9%, the always-High score) and the other 16 scored 67.0 to 73.2% on the same test split. The mean over all 20 is 69.6%, the fairer number to quote.
 - Category carries most of the signal. A category-only rule or logistic regression is the baseline worth beating, not just a one-layer network.
 
 ## Run it
@@ -86,8 +86,9 @@ conda create -n recipe-dl -c conda-forge python=3.7
 conda activate recipe-dl
 pip install -r requirements.txt
 jupyter notebook Recipe_DL.ipynb
-python scripts/make_figures.py    # rebuilds the README figures
 ```
+
+Rebuild the README figures with `python scripts/make_figures.py`. It uses Noto Sans if installed and falls back to the default font otherwise.
 
 The grid search cell trains 729 models (243 combinations x 3 folds) plus a refit, at 50 to 150 epochs each. The improved model cell hard-codes the best parameters, so the grid search can be skipped.
 
@@ -101,8 +102,8 @@ Python, Keras 2.2 on TensorFlow 1.15, scikit-learn (`GridSearchCV`, `StandardSca
 Recipe_DL.ipynb                 analysis, cleaning to evaluation
 recipe_site_traffic_2212.csv    dataset
 requirements.txt                pinned environment the notebook runs on
-scripts/make_figures.py         rebuilds three of the README figures (python scripts/make_figures.py)
-scripts/recipe_data.py          the notebook's cleaning steps, shared by the figure script
-images/                         README figures
-correlation.png                 correlation matrix from the notebook
+scripts/make_figures.py         rebuilds every figure in images/ except training_curves.png
+scripts/recipe_data.py          the notebook's cleaning steps, shared by both scripts
+scripts/seed_spread.py          improved model over 20 seeds, Keras 3 port (needs keras>=3)
+images/                         README figures and the correlation matrix
 ```
