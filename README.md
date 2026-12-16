@@ -1,32 +1,32 @@
 # Recipe site traffic prediction
 
-A Keras network that predicts which homepage recipes bring a recipe site high traffic. It lifts test accuracy from 62.6% to 72.1%, and category carries most of the signal.
+A Keras network that predicts which recipes bring a recipe site high traffic when featured on its homepage. It lifts test accuracy from 62.6% for a baseline network to 72.1%. Recipe category predicts traffic best.
 
 ![High-traffic share by recipe category, next to the number of recipes in each](images/category_traffic.png)
 
 **In short**
 
-- Category is the signal. Over 90% of Vegetable, Potato and Pork recipes bring high traffic.
+- Category matters most: over 90% of Vegetable, Potato and Pork recipes bring high traffic.
 - The three biggest categories do worst: about 30% of their recipes bring high traffic.
-- The network scores 72.1% on test, 11 points above always guessing High.
+- The network scores 72.1% on test, 11 points above always guessing high traffic.
 
 ## The brief
 
-The product team features one recipe a day on the homepage. A popular pick lifts traffic to the rest of the site by up to 40%. The ask: predict high-traffic recipes, with 80% of those predictions right.
+I built this as the case study in a data science course, which supplied the brief and dataset. The product team features one recipe a day on the homepage. A popular pick lifts traffic to the rest of the site by up to 40%. The ask: predict high-traffic recipes, with 80% of those predictions right.
 
 ## Findings
 
 ### Category
 
 - Chicken, Breakfast and Beverages, the most common categories, had high traffic in only 107 of 361 recipes.
-- Rough what-if: at the Vegetable, Potato and Pork rate, those 361 recipes would bring about 340 high-traffic ones, if category rates carry over.
+- Rough what-if: if those 361 recipes brought high traffic at the Vegetable, Potato and Pork rate, about 340 would, instead of the current 107.
 
 ### Nutrition and servings
 
 ![High-traffic share by category, nutrient quarter and servings](images/feature_spread.png)
 
-- Nutrients and servings correlate with the label at -0.08 to 0.08.
-- The one dip, low-protein recipes at 43.3%, is Beverages again. Without them it is 69.7%.
+- Nutrients and servings barely relate to high traffic: correlations of -0.08 to 0.08.
+- The one dip is the lowest protein quarter, at 43.3% high traffic. Beverages pull it down: without them it is 69.7%.
 
 ### The model
 
@@ -39,14 +39,14 @@ The product team features one recipe a day on the homepage. A popular pick lifts
 
 Evaluation cell, 179 test recipes: accuracy 73.2%, precision 75.6%, recall 82.6% and F1 78.9%.
 
-- Precision is the brief's 80% target and keeps duds off the homepage. It falls short.
+- The brief's 80% target is precision, which keeps low-traffic recipes off the homepage. At 75.6% the model falls short.
 - The notebook ran out of order, so the 73.2% evaluation predates the table's 72.1% run.
 
 ### Run to run
 
 ![Test accuracy per epoch for 20 runs, 16 in blue, 4 in orange at the always-High score](images/seed_runs.png)
 
-The notebook sets no TensorFlow seed, so I trained a Keras 3 port on 20 seeds.
+The notebook sets no TensorFlow seed, so each training run scores differently. I retrained the improved model on 20 seeds in a Keras 3 port.
 
 - 4 collapse to the always-High score of 60.9%.
 - The rest end at 67.0 to 73.2%.
@@ -71,7 +71,7 @@ The notebook sets no TensorFlow seed, so I trained a Keras 3 port on 20 seeds.
 2. Features: nutrients, servings, one-hot category. 716 train, 179 test.
 3. Baseline: one hidden layer of 14 ReLU units, Adam.
 4. Improved: standardized features, layers of 14 and 7 units, SGD, early stopping.
-5. `GridSearchCV` over 243 combinations picks its settings.
+5. `GridSearchCV` over 243 combinations, 3 folds each, picks the improved model's settings.
 
 ## Run it
 
@@ -91,8 +91,6 @@ jupyter notebook Recipe_DL.ipynb
 - Skip the grid search (729 models): the improved model cell hard-codes the best parameters.
 
 ## Data
-
-I built this as the case study in a data science course, which supplied the brief and dataset.
 
 `recipe_site_traffic_2212.csv`: 947 recipes, 895 after cleaning (535 High, 360 Low).
 
