@@ -1,83 +1,81 @@
 # Recipe site traffic prediction
 
-Predicting which recipes bring high traffic when featured on a recipe site's homepage. Data cleaning on 947 recipes, then EDA and a Keras neural network tuned with a 243-combination grid search. The improved network lifts test accuracy from the baseline's 62.6% to 72.1%, and category carries most of the signal: Vegetable, Potato and Pork recipes bring high traffic over 90% of the time.
+A Keras network that predicts which homepage recipes bring a recipe site high traffic. It lifts test accuracy from 62.6% to 72.1%, and category carries most of the signal.
 
-![High-traffic rate by recipe category](images/category_traffic.png)
+![High-traffic share by recipe category, next to the number of recipes in each](images/category_traffic.png)
 
-## The problem
+**In short**
 
-The product team picks one recipe for the homepage each day. The brief says a popular pick lifts traffic to the rest of the site by up to 40%, and more traffic means more subscriptions. They asked for two things:
+- Category is the signal. Over 90% of Vegetable, Potato and Pork recipes bring high traffic.
+- The three biggest categories do worst: about 30% of their recipes bring high traffic.
+- The network scores 72.1% on test, 11 points above always guessing High.
 
-- Predict which recipes lead to high traffic.
-- Get the high-traffic predictions right 80% of the time.
+## The brief
+
+The product team features one recipe a day on the homepage. A popular pick lifts traffic to the rest of the site by up to 40%. The ask: predict high-traffic recipes, with 80% of those predictions right.
 
 ## Findings
 
-- Category is the signal. Vegetable (98.7%), Potato (94.0%) and Pork (90.4%) recipes almost always bring high traffic.
-- The three most common categories are the three worst: Chicken 42.3%, Breakfast 31.1%, Beverages 5.4%. Together they are 361 of the 895 recipes and only 107 of them had high traffic.
-- If those 361 slots went to recipes performing like the top three categories (94.4% on average), about 340 would be high traffic instead of 107. A rough what-if: it assumes the category rate carries over to new recipes.
-- Nutrition and servings barely matter. Calories, carbohydrate, sugar, protein and servings each correlate with the label at -0.08 to 0.08.
-- The one dip, low-protein recipes at 43.3%, is Beverages again. All 92 sit in the lowest protein quarter, and without them that quarter is at 69.7%.
-- The improved network gets 72.1% test accuracy against 62.6% for the baseline. Always guessing High gets 60.9% on the same split.
+### Category
+
+- Chicken, Breakfast and Beverages, the most common categories, had high traffic in only 107 of 361 recipes.
+- Rough what-if: 361 recipes at the top three's rate would bring about 340 high-traffic ones, if category rates carry over.
+
+### Nutrition and servings
 
 ![High-traffic share by category, nutrient quarter and servings](images/feature_spread.png)
 
-Recommendation from the analysis: focus on Vegetable, Potato and Pork recipes, limit Chicken and Breakfast, and stop making Beverages recipes.
+- Nutrients and servings correlate with the label at -0.08 to 0.08.
+- The one dip, low-protein recipes at 43.3%, is Beverages again. Without them it is 69.7%.
 
-## Data
+### The model
 
-I built this as the practical case study in a data science course; the brief and the dataset come from the course.
-
-`recipe_site_traffic_2212.csv`, 947 recipes with calories, carbohydrate, sugar, protein, category, servings and a `high_traffic` flag.
-
-- `high_traffic` is only filled in for High, so I set the 373 blanks to Low.
-- 52 recipes have no nutrition data at all. Dropping them leaves 895: 535 High, 360 Low.
-- "Chicken Breast" is not one of the 10 documented categories, so I merged it into "Chicken".
-- 3 servings values read "4 as a snack" or "6 as a snack", so I cut them to the number and cast them to int.
-
-## How it works
-
-Everything is in `Recipe_DL.ipynb`.
-
-1. Cleaning, as above.
-2. EDA: correlation matrix, traffic by category, macronutrients vs calories.
-3. Features: the 4 nutrients, servings and one-hot category (`drop_first`), 14 columns. 80/20 split with `random_state=8`, 716 train and 179 test.
-4. Baseline: one hidden layer of 14 ReLU units, sigmoid output, Adam, 50 epochs on raw features.
-5. Improved model: standardized features, two hidden layers (14 and 7 units, 323 parameters), SGD. Hyperparameters from a 3-fold `GridSearchCV` over optimizer, initializer, epochs, batch size and layer width, 243 combinations. Early stopping on validation accuracy with patience 20.
-
-Best grid search parameters: SGD, uniform init, 14 units, batch size 32, 50 epochs.
-
-## Results
-
-![Baseline vs improved model accuracy](images/model_accuracy.png)
+![Baseline and improved accuracy against the always-High score](images/model_accuracy.png)
 
 | Model | Train acc | Test acc |
 |---|---|---|
 | Baseline | 72.2% | 62.6% |
 | Improved | 77.1% | 72.1% |
 
-Evaluation cell on the 179 test recipes:
+Evaluation cell, 179 test recipes: accuracy 73.2%, precision 75.6%, recall 82.6% and F1 78.9%.
 
-- Accuracy 73.2%, precision 75.6%, recall 82.6%, F1 78.9%.
-- 119 recipes flagged High, 90 of them were. 19 high-traffic recipes missed, 29 low-traffic ones let through.
-- Against the 80% target, recall clears it and precision does not. If the goal is not putting a dud on the homepage, precision is the number that counts.
+- Precision is the brief's 80% target and keeps duds off the homepage. It falls short.
+- The notebook ran out of order, so the 73.2% evaluation predates the table's 72.1% run.
 
-The notebook was run out of order. This cell ran before the final training run in the table, so its 73.2% comes from an earlier run than the 72.1%.
+### Run to run
 
-![Training curves from the notebook](images/training_curves.png)
+![Test accuracy per epoch for 20 runs, 16 in blue, 4 in orange at the always-High score](images/seed_runs.png)
 
-The right panel is the improved model, called the comparison model in the notebook. The baseline's test accuracy is noisy and stays well under train. The improved model flattens after roughly 10 epochs, test accuracy peaks around epoch 12, and early stopping ends it at 32.
+The notebook sets no TensorFlow seed, so I trained a Keras 3 port on 20 seeds.
+
+- 4 collapse to the always-High score of 60.9%.
+- The rest end at 67.0 to 73.2%.
+- Mean over all 20: 69.6%, the fairer figure.
+
+## What I would tell the product team
+
+- Focus on Vegetable, Potato and Pork recipes.
+- Limit Chicken and Breakfast.
+- Stop making Beverages recipes.
 
 ## What I would change
 
-- The test set is also the validation set for early stopping, so 72 to 73% is a bit optimistic. A separate validation split fixes that.
-- The checkpoint saves the best epoch but nothing loads it back, so the evaluated model is the last epoch.
-- Runs are not seeded on the TensorFlow side. Over 20 seeds on a current Keras port (`scripts/seed_spread.py`), 4 runs collapsed to predicting High for all or nearly all recipes (60.9%, the always-High score) and the other 16 scored 67.0 to 73.2% on the same test split. The mean over all 20 is 69.6%, the fairer number to quote.
-- Category carries most of the signal. A category-only rule or logistic regression is the baseline worth beating, not just a one-layer network.
+- Early stopping validates on the test set, so 72 to 73% is a bit optimistic.
+- The best-epoch checkpoint is never loaded, so the last epoch gets evaluated.
+- With no TensorFlow seed, quote the mean over seeds.
+- A category-only rule or logistic regression is the baseline to beat.
+
+## How it works
+
+1. `Recipe_DL.ipynb` explores traffic by category and nutrient.
+2. Features: nutrients, servings, one-hot category. 716 train, 179 test.
+3. Baseline: one hidden layer of 14 ReLU units, Adam.
+4. Improved: standardized features, layers of 14 and 7 units, SGD, early stopping.
+5. `GridSearchCV` over 243 combinations picks its settings.
 
 ## Run it
 
-The notebook dates from Python 3.6 and standalone Keras before 2.3. It uses `keras.wrappers.scikit_learn` and the old `acc` history keys, both gone from current Keras, so it needs the old stack. It runs top to bottom on the pins in `requirements.txt`:
+The notebook needs the old Keras 2.2 stack pinned in `requirements.txt`:
 
 ```bash
 git clone https://github.com/marek-ryan/Site-traffic-deep-learning.git
@@ -88,22 +86,34 @@ pip install -r requirements.txt
 jupyter notebook Recipe_DL.ipynb
 ```
 
-Rebuild the README figures with `python scripts/make_figures.py`. It uses Noto Sans if installed and falls back to the default font otherwise.
+- `python scripts/make_figures.py` rebuilds the README figures.
+- `python scripts/seed_spread.py` rebuilds `results/seed_spread.csv` and needs `keras>=3`.
+- Skip the grid search (729 models): the improved model cell hard-codes the best parameters.
 
-The grid search cell trains 729 models (243 combinations x 3 folds) plus a refit, at 50 to 150 epochs each. The improved model cell hard-codes the best parameters, so the grid search can be skipped.
+## Data
+
+I built this as the case study in a data science course, which supplied the brief and dataset.
+
+`recipe_site_traffic_2212.csv`: 947 recipes, 895 after cleaning (535 High, 360 Low).
+
+- `high_traffic` only marks High, so 373 blanks became Low.
+- 52 recipes without nutrition data are dropped.
+- "Chicken Breast" is not a documented category, so it joins "Chicken".
+- Servings like "4 as a snack" become 4.
 
 ## Stack
 
-Python, Keras 2.2 on TensorFlow 1.15, scikit-learn (`GridSearchCV`, `StandardScaler`), pandas, NumPy, matplotlib, seaborn.
+Python, Keras 2.2 on TensorFlow 1.15, scikit-learn, pandas, NumPy, matplotlib, seaborn.
 
 ## Files
 
 ```
-Recipe_DL.ipynb                 analysis, cleaning to evaluation
+Recipe_DL.ipynb                 analysis
 recipe_site_traffic_2212.csv    dataset
-requirements.txt                pinned environment the notebook runs on
-scripts/make_figures.py         rebuilds every figure in images/ except training_curves.png
-scripts/recipe_data.py          the notebook's cleaning steps, shared by both scripts
-scripts/seed_spread.py          improved model over 20 seeds, Keras 3 port (needs keras>=3)
-images/                         README figures and the correlation matrix
+requirements.txt                notebook pins
+scripts/make_figures.py         rebuilds images/ except training_curves.png
+scripts/recipe_data.py          shared cleaning steps
+scripts/seed_spread.py          20-seed Keras 3 port
+results/seed_spread.csv         train and test accuracy per seed and epoch
+images/                         README figures, training curves, correlation matrix
 ```

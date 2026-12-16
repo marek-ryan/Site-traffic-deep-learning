@@ -1,5 +1,6 @@
 """Test accuracy of the improved model over 20 seeds, on a Keras 3 port of the notebook model.
 
+Per-epoch train and test accuracy go to results/seed_spread.csv.
 Needs keras>=3 with a TensorFlow backend, not the pinned notebook stack.
 """
 
@@ -10,6 +11,7 @@ from pathlib import Path
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
 import keras
+import pandas as pd
 from keras import callbacks, initializers, layers
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
@@ -42,13 +44,19 @@ def main():
     X_test = scaler.transform(X_test)
     majority = y_test.mean() * 100
 
-    scores = []
+    scores, history = [], []
     for seed in range(N_SEEDS):
         keras.utils.set_random_seed(seed)
         model = build_model()
         stop = callbacks.EarlyStopping(monitor="val_accuracy", patience=20, mode="max")
-        model.fit(X_train, y_train, validation_data=(X_test, y_test), epochs=50, batch_size=32,
-                  verbose=0, callbacks=[stop])
+        fit = model.fit(X_train, y_train, validation_data=(X_test, y_test), epochs=50, batch_size=32,
+                        verbose=0, callbacks=[stop])
+        history.append(pd.DataFrame({
+            "seed": seed,
+            "epoch": range(1, len(fit.history["accuracy"]) + 1),
+            "train_accuracy": fit.history["accuracy"],
+            "test_accuracy": fit.history["val_accuracy"],
+        }))
         acc = model.evaluate(X_test, y_test, verbose=0)[1] * 100
         n_high = int((model.predict(X_test, verbose=0) > 0.5).sum())
         scores.append(acc)
@@ -62,6 +70,10 @@ def main():
     if rest:
         print(f"other runs: {min(rest):.1f} to {max(rest):.1f}%")
     print(f"mean over all {N_SEEDS}: {sum(scores) / len(scores):.1f}%")
+
+    out = ROOT / "results" / "seed_spread.csv"
+    out.parent.mkdir(exist_ok=True)
+    pd.concat(history).round(6).to_csv(out, index=False)
 
 
 if __name__ == "__main__":

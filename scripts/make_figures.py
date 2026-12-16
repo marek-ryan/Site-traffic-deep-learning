@@ -1,4 +1,7 @@
-"""README figures. Data figures use the notebook's cleaning; model numbers are the notebook's printed outputs."""
+"""README figures. Data figures use the notebook's cleaning; model numbers are the notebook's printed outputs.
+
+seed_runs.png reads results/seed_spread.csv, written by seed_spread.py.
+"""
 
 import sys
 from pathlib import Path
@@ -6,7 +9,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap, to_rgb
 from matplotlib.patches import Patch
 from sklearn.model_selection import train_test_split
 
@@ -42,44 +45,84 @@ plt.rcParams.update({
 })
 
 
+def blend(color, base, share):
+    rgb, base_rgb = np.array(to_rgb(color)), np.array(to_rgb(base))
+    return tuple(share * rgb + (1 - share) * base_rgb)
+
+
 def header(fig, title, subtitle):
     height = fig.get_figheight()
+    # Each extra title line pushes the subtitle down by one 14 pt line.
+    drop = 0.25 * title.count("\n")
     fig.text(0.012, 1 - 0.14 / height, title, fontsize=14, fontweight="semibold", color=INK, va="top")
-    fig.text(0.012, 1 - 0.48 / height, subtitle, fontsize=10, color=INK_2, va="top")
+    fig.text(0.012, 1 - (0.48 + drop) / height, subtitle, fontsize=10, color=INK_2, va="top")
 
 
-def category_traffic(df, out):
+def test_labels(df):
+    data = model_frame(df)
+    _, _, _, y_test = train_test_split(data.drop("traffic_encoded", axis=1), data["traffic_encoded"],
+                                       test_size=0.2, random_state=SEED)
+    return y_test
+
+
+def category_stats(df):
     stats = df.groupby("category")["traffic_encoded"].agg(n="size", high="sum")
     stats["low"] = stats["n"] - stats["high"]
     stats["rate"] = stats["high"] / stats["n"] * 100
-    stats = stats.sort_values("rate")
+    return stats.sort_values("rate")
 
-    fig, ax = plt.subplots(figsize=(9, 5.6), dpi=200)
-    fig.subplots_adjust(left=0.15, right=0.84, top=0.8, bottom=0.1)
+
+def category_title(stats):
+    top = stats.nlargest(3, "rate")
+    big = stats.nlargest(3, "n")
+    names = f"{top.index[0]}, {top.index[1]} and {top.index[2]}"
+    return (f"{names} recipes bring high traffic {top['high'].sum() / top['n'].sum() * 100:.0f}% of the time.\n"
+            f"The three biggest categories manage {big['high'].sum() / big['n'].sum() * 100:.0f}%.")
+
+
+def category_traffic(df, out):
+    stats = category_stats(df)
+    overall = df["traffic_encoded"].mean() * 100
+    biggest = set(stats.nlargest(3, "n").index)
+
+    fig, (left, right) = plt.subplots(1, 2, figsize=(9, 5.3), dpi=200, sharey=True,
+                                      gridspec_kw={"width_ratios": [1.35, 1], "wspace": 0.12})
+    fig.subplots_adjust(left=0.15, right=0.97, top=0.71, bottom=0.08)
     y = np.arange(len(stats))
-    gap = 0.6  # surface gap between stacked segments, in recipes
-    ax.barh(y, stats["high"], height=0.62, color=HIGH, zorder=2)
-    ax.barh(y, stats["low"] - gap, left=stats["high"] + gap, height=0.62, color=LOW, zorder=2)
+    left.barh(y, stats["rate"], height=0.62, color=HIGH, zorder=2)
+    for yi, rate in zip(y, stats["rate"]):
+        left.annotate(f"{rate:.1f}%", (rate, yi), xytext=(4, 0), textcoords="offset points",
+                      va="center", fontsize=9.5, color=INK, fontweight="semibold")
+    left.axvline(overall, color=INK_2, linewidth=0.8, linestyle=(0, (4, 3)), zorder=3)
+    left.annotate(f"all {len(df)} recipes {overall:.1f}%", (overall, len(y) - 0.45), xytext=(-4, 0),
+                  textcoords="offset points", ha="right", va="bottom", fontsize=9, color=INK_2)
+    left.set_xlim(0, 118)
+    left.set_xticks([0, 25, 50, 75, 100])
+    left.xaxis.set_major_formatter(lambda v, _: f"{v:.0f}%")
 
-    for yi, (_, row) in zip(y, stats.iterrows()):
-        ax.annotate(f"{row['rate']:.1f}%", (row["n"], yi), xytext=(6, 0), textcoords="offset points",
-                    va="center", fontsize=10, color=INK, fontweight="semibold")
-        ax.annotate(f"{int(row['high'])} of {int(row['n'])}", (row["n"], yi), xytext=(46, 0),
-                    textcoords="offset points", va="center", fontsize=9, color=MUTED)
+    colors = [LOW if name in biggest else AXIS for name in stats.index]
+    right.barh(y, stats["n"], height=0.62, color=colors, zorder=2)
+    for yi, (name, n) in zip(y, stats["n"].items()):
+        right.annotate(f"{n}", (n, yi), xytext=(4, 0), textcoords="offset points", va="center",
+                       fontsize=9.5, color=INK if name in biggest else INK_2,
+                       fontweight="semibold" if name in biggest else "normal")
+    right.set_xlim(0, stats["n"].max() * 1.18)
 
-    ax.set_yticks(y, stats.index)
-    ax.tick_params(axis="y", length=0)
-    ax.spines["left"].set_visible(False)
-    ax.set_xlim(0, 170)
-    ax.set_xlabel("Recipes")
-    ax.xaxis.grid(True, zorder=0)
-    ax.set_axisbelow(True)
-    ax.legend(handles=[Patch(color=HIGH, label="High traffic"), Patch(color=LOW, label="Low traffic")],
-              loc="lower right", frameon=False, ncol=2, bbox_to_anchor=(1.0, 1.0), fontsize=9,
-              handlelength=1.2, labelcolor=INK_2)
-    header(fig, "High-traffic rate by recipe category",
-           f"{len(df)} recipes, sorted by share with high traffic. "
-           "The three biggest categories have the three lowest rates.")
+    for ax, title in [(left, "Share with high traffic"), (right, "Recipes in the data")]:
+        ax.set_title(title, loc="left", fontsize=10.5, fontweight="semibold", color=INK, pad=16)
+        ax.tick_params(axis="y", length=0)
+        ax.spines["left"].set_visible(False)
+        ax.xaxis.grid(True, zorder=0)
+        ax.set_axisbelow(True)
+    left.set_yticks(y, stats.index)
+    # The three biggest categories carry the same orange in both panels.
+    for tick in left.get_yticklabels():
+        if tick.get_text() in biggest:
+            tick.set_fontweight("semibold")
+            tick.set_color(LOW)
+    header(fig, category_title(stats),
+           f"{len(df)} recipes by category, sorted by share with high traffic. "
+           "The three biggest categories in orange.")
     fig.savefig(out)
     plt.close(fig)
 
@@ -168,10 +211,7 @@ def correlation(df, out):
 
 
 def model_accuracy(df, out):
-    data = model_frame(df)
-    y = data["traffic_encoded"]
-    _, _, _, y_test = train_test_split(data.drop("traffic_encoded", axis=1), y,
-                                       test_size=0.2, random_state=SEED)
+    y_test = test_labels(df)
     always_high = y_test.mean() * 100
 
     # Printed by notebook cells 33 (baseline) and 38 (improved).
@@ -183,15 +223,15 @@ def model_accuracy(df, out):
     fig.subplots_adjust(left=0.12, right=0.97, top=0.68, bottom=0.17)
     y_pos = np.arange(len(models))
     h = 0.3
-    ax.barh(y_pos - h / 2 - 0.01, train, height=h, color=HIGH, zorder=2, label="Train")
-    ax.barh(y_pos + h / 2 + 0.01, test, height=h, color=LOW, zorder=2, label="Test")
+    ax.barh(y_pos - h / 2 - 0.01, train, height=h, color=AXIS, zorder=2, label="Train")
+    ax.barh(y_pos + h / 2 + 0.01, test, height=h, color=HIGH, zorder=2, label="Test")
     for yi, tr, te in zip(y_pos, train, test):
         ax.annotate(f"{tr:.1f}%", (tr, yi - h / 2 - 0.01), xytext=(5, 0), textcoords="offset points",
                     va="center", fontsize=9, color=INK)
         ax.annotate(f"{te:.1f}%", (te, yi + h / 2 + 0.01), xytext=(5, 0), textcoords="offset points",
                     va="center", fontsize=9, color=INK)
-    ax.axvline(always_high, color=INK_2, linewidth=1, zorder=3)
-    ax.annotate(f"always predict High, test: {always_high:.1f}%", (always_high, -0.5), xytext=(-5, 0),
+    ax.axvline(always_high, color=INK_2, linewidth=0.8, linestyle=(0, (4, 3)), zorder=3)
+    ax.annotate(f"always guessing High, test: {always_high:.1f}%", (always_high, -0.5), xytext=(-5, 0),
                 textcoords="offset points", ha="right", va="center", fontsize=8.5, color=INK_2)
     ax.set_yticks(y_pos, models)
     ax.set_ylim(len(models) - 0.45, -0.68)
@@ -202,11 +242,60 @@ def model_accuracy(df, out):
     ax.set_xlabel("Accuracy")
     ax.xaxis.grid(True, zorder=0)
     ax.set_axisbelow(True)
-    ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=2, frameon=False, fontsize=9,
-              handlelength=1.2, labelcolor=INK_2)
-    header(fig, "Baseline vs improved model",
+    ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.0), ncol=2, frameon=False, fontsize=9,
+              handlelength=1.2, labelcolor=INK_2, borderaxespad=0.2)
+    header(fig, f"The improved network reaches {test[1]:.1f}% test accuracy, "
+           f"{test[1] - always_high:.0f} points above always guessing High.",
            f"Accuracy as printed in the notebook. Test split is {len(y_test)} recipes. "
            "Axis starts at 50%.")
+    fig.savefig(out)
+    plt.close(fig)
+
+
+def seed_runs(df, runs, out):
+    y_test = test_labels(df)
+    always_high = y_test.mean() * 100
+    runs = runs.assign(test=runs["test_accuracy"] * 100)
+    final = runs.groupby("seed")["test"].last()
+    # Same rule as seed_spread.py: no better than always High means the run collapsed.
+    collapsed = final <= always_high + 0.05
+    good = final[~collapsed]
+
+    # Opaque light blue, so runs that share a path do not stack into a darker line.
+    light_high = blend(HIGH, SURFACE, 0.35)
+
+    fig, ax = plt.subplots(figsize=(9, 4.4), dpi=200)
+    fig.subplots_adjust(left=0.08, right=0.76, top=0.69, bottom=0.14)
+    for seed, run in runs.groupby("seed"):
+        color = LOW if collapsed[seed] else light_high
+        ax.plot(run["epoch"], run["test"], color=color, linewidth=1.3,
+                solid_capstyle="round", zorder=3 if collapsed[seed] else 2)
+        ax.scatter(run["epoch"].iloc[-1], run["test"].iloc[-1], s=14,
+                   color=LOW if collapsed[seed] else HIGH, linewidths=0, zorder=5)
+    ax.axhline(always_high, color=INK_2, linewidth=0.8, linestyle=(0, (4, 3)), zorder=4)
+
+    last_epoch = runs["epoch"].max()
+    labels = [
+        (good.mean(), HIGH, f"{len(good)} runs end at\n{good.min():.1f} to {good.max():.1f}%"),
+        (always_high, LOW, f"{collapsed.sum()} runs end at {always_high:.1f}%,\nthe always-High score"),
+    ]
+    for y_pos, color, text in labels:
+        ax.annotate(text, (last_epoch, y_pos), xytext=(10, 0), textcoords="offset points",
+                    va="center", fontsize=9.5, color=color, fontweight="semibold",
+                    annotation_clip=False)
+
+    ax.set_xlim(0, last_epoch + 0.5)
+    ax.set_ylim(40, 77)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0f}%")
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Test accuracy")
+    ax.yaxis.grid(True, zorder=0)
+    ax.set_axisbelow(True)
+    header(fig, f"{len(good)} of {len(final)} training runs end at {good.min():.0f} to {good.max():.0f}% "
+           f"test accuracy.\n{collapsed.sum()} end no better than always guessing High.",
+           f"Keras 3 port of the improved model, seeds {final.index.min()} to {final.index.max()}. "
+           f"Test accuracy on the {len(y_test)} test recipes after each epoch.\n"
+           "Dots mark each run's last epoch. Dashed line: always guessing High.")
     fig.savefig(out)
     plt.close(fig)
 
@@ -220,3 +309,4 @@ if __name__ == "__main__":
     feature_spread(df, out_dir / "feature_spread.png")
     correlation(df, out_dir / "correlation.png")
     model_accuracy(df, out_dir / "model_accuracy.png")
+    seed_runs(df, pd.read_csv(repo / "results" / "seed_spread.csv"), out_dir / "seed_runs.png")
