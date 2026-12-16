@@ -19,7 +19,7 @@ The product team features one recipe a day on the homepage. A popular pick lifts
 ### Category
 
 - Chicken, Breakfast and Beverages, the most common categories, had high traffic in only 107 of 361 recipes.
-- Rough what-if: 361 recipes at the top three's rate would bring about 340 high-traffic ones, if category rates carry over.
+- Rough what-if: at the Vegetable, Potato and Pork rate, those 361 recipes would bring about 340 high-traffic ones, if category rates carry over.
 
 ### Nutrition and servings
 
